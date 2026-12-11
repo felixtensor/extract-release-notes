@@ -1,0 +1,78 @@
+name: Extract release notes
+author: Buyun Xu
+description: >-
+  Extract a Keep-a-Changelog version section and unwrap soft-wrapped Markdown
+  prose for GitHub Releases using Pandoc.
+
+inputs:
+  version:
+    description: Release version to extract (leading "v" is optional).
+    required: true
+  changelog:
+    description: Path to the changelog file in the caller repository.
+    required: false
+    default: CHANGELOG.md
+  pandoc-version:
+    description: Official Pandoc release version to install.
+    required: false
+    default: "3.14"
+  write-summary:
+    description: Append a Markdown preview to GITHUB_STEP_SUMMARY.
+    required: false
+    default: "true"
+
+outputs:
+  body:
+    description: Extracted and unwrapped GFM release notes.
+    value: ${{ steps.extract.outputs.body }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Pandoc
+      uses: pandoc/actions/setup@v1
+      with:
+        version: ${{ inputs.pandoc-version }}
+
+    - name: Extract release notes
+      id: extract
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_CHANGELOG: ${{ inputs.changelog }}
+        INPUT_WRITE_SUMMARY: ${{ inputs.write-summary }}
+      run: |
+        set -euo pipefail
+
+        version="${INPUT_VERSION#v}"
+        if [ -z "${version}" ]; then
+          echo "::error::version input must not be empty"
+          exit 1
+        fi
+        if [ ! -f "${INPUT_CHANGELOG}" ]; then
+          echo "::error::Changelog file not found: ${INPUT_CHANGELOG}"
+          exit 1
+        fi
+
+        notes="$(pandoc \
+          -f gfm-yaml_metadata_block \
+          -t gfm \
+          --wrap=none \
+          -M "version=${version}" \
+          --lua-filter="${GITHUB_ACTION_PATH}/select-release.lua" \
+          "${INPUT_CHANGELOG}")"
+
+        delimiter="__RELEASE_NOTES_$(od -An -tx1 -N12 /dev/urandom | tr -d ' \n')__"
+        {
+          echo "body<<${delimiter}"
+          printf '%s\n' "${notes}"
+          echo "${delimiter}"
+        } >> "${GITHUB_OUTPUT}"
+
+        if [ "${INPUT_WRITE_SUMMARY}" = "true" ]; then
+          {
+            echo "## Release notes preview (v${version})"
+            echo ""
+            printf '%s\n' "${notes}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+        fi
