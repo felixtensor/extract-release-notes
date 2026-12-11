@@ -4,6 +4,10 @@ description: >-
   Extract a Keep-a-Changelog version section and unwrap soft-wrapped Markdown
   prose for GitHub Releases using Pandoc.
 
+branding:
+  icon: file-text
+  color: blue
+
 inputs:
   version:
     description: Release version to extract (leading "v" is optional).
@@ -13,11 +17,11 @@ inputs:
     required: false
     default: CHANGELOG.md
   pandoc-version:
-    description: Official Pandoc release version to install.
+    description: Official Pandoc release version to install (dotted digits).
     required: false
     default: "3.14"
   write-summary:
-    description: Append a Markdown preview to GITHUB_STEP_SUMMARY.
+    description: Append a Markdown preview to GITHUB_STEP_SUMMARY (true or false).
     required: false
     default: "true"
 
@@ -29,8 +33,50 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Validate inputs and check Pandoc
+      id: validate
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_CHANGELOG: ${{ inputs.changelog }}
+        INPUT_PANDOC_VERSION: ${{ inputs.pandoc-version }}
+        INPUT_WRITE_SUMMARY: ${{ inputs.write-summary }}
+      run: |
+        set -euo pipefail
+
+        version="${INPUT_VERSION#v}"
+        if [ -z "${version}" ]; then
+          echo "::error::version input must not be empty"
+          exit 1
+        fi
+        if [ ! -f "${INPUT_CHANGELOG}" ]; then
+          echo "::error::Changelog file not found: ${INPUT_CHANGELOG}"
+          exit 1
+        fi
+        if [[ ! "${INPUT_PANDOC_VERSION}" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]; then
+          echo "::error::Invalid pandoc-version (expected dotted digits like 3.14): ${INPUT_PANDOC_VERSION}"
+          exit 1
+        fi
+        case "${INPUT_WRITE_SUMMARY}" in
+          true|false) ;;
+          *)
+            echo "::error::write-summary must be 'true' or 'false', got: ${INPUT_WRITE_SUMMARY}"
+            exit 1
+            ;;
+        esac
+
+        install_pandoc="true"
+        if command -v pandoc >/dev/null 2>&1; then
+          installed="$(pandoc --version | awk 'NR == 1 { print $2 }')"
+          if [ "${installed}" = "${INPUT_PANDOC_VERSION}" ]; then
+            install_pandoc="false"
+          fi
+        fi
+        echo "install-pandoc=${install_pandoc}" >> "${GITHUB_OUTPUT}"
+
     - name: Set up Pandoc
-      uses: pandoc/actions/setup@v1
+      if: steps.validate.outputs.install-pandoc == 'true'
+      uses: pandoc/actions/setup@86321b6dd4675f5014c611e05088e10d4939e09e # v1.1.1
       with:
         version: ${{ inputs.pandoc-version }}
 
@@ -45,15 +91,6 @@ runs:
         set -euo pipefail
 
         version="${INPUT_VERSION#v}"
-        if [ -z "${version}" ]; then
-          echo "::error::version input must not be empty"
-          exit 1
-        fi
-        if [ ! -f "${INPUT_CHANGELOG}" ]; then
-          echo "::error::Changelog file not found: ${INPUT_CHANGELOG}"
-          exit 1
-        fi
-
         notes="$(pandoc \
           -f gfm-yaml_metadata_block \
           -t gfm \
@@ -69,7 +106,7 @@ runs:
           echo "${delimiter}"
         } >> "${GITHUB_OUTPUT}"
 
-        if [ "${INPUT_WRITE_SUMMARY}" = "true" ]; then
+        if [ "${INPUT_WRITE_SUMMARY}" = "true" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
           {
             echo "## Release notes preview (v${version})"
             echo ""

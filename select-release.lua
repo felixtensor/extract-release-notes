@@ -2,7 +2,7 @@
 -- (`## [<version>]`) from a parsed GFM document.
 -- Usage:
 --   pandoc -f gfm-yaml_metadata_block -t gfm --wrap=none \
---     -M version=1.0.0 --lua-filter=select-release.lua CHANGELOG.md
+--     -M version=1.0.1 --lua-filter=select-release.lua CHANGELOG.md
 
 local IDENT_PART = "[0-9A-Za-z.-]+"
 
@@ -33,7 +33,7 @@ function Pandoc(doc)
     os.exit(1)
   end
 
-  local found = false
+  local matches = 0
   local collecting = false
   local section_blocks = {}
 
@@ -41,12 +41,15 @@ function Pandoc(doc)
     if block.t == "Header" and block.level == 2 then
       local label = parse_version_label(pandoc.utils.stringify(block.content))
       if label then
-        if collecting then
-          break
-        end
         if label == target then
-          found = true
+          matches = matches + 1
+          if matches > 1 then
+            io.stderr:write("Error: Duplicate CHANGELOG.md section for version " .. target .. "\n")
+            os.exit(1)
+          end
           collecting = true
+        elseif collecting then
+          collecting = false
         end
       elseif collecting then
         table.insert(section_blocks, block)
@@ -56,7 +59,7 @@ function Pandoc(doc)
     end
   end
 
-  if not found then
+  if matches == 0 then
     io.stderr:write("Error: Missing CHANGELOG.md section for version " .. target .. "\n")
     os.exit(1)
   end

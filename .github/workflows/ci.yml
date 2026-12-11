@@ -17,31 +17,39 @@ jobs:
   test:
     name: Test action
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up NodeJS
         uses: actions/setup-node@v7
         with:
           node-version: "22"
 
-      - name: Smoke-test composite action on CHANGELOG.md
+      - name: Smoke-test composite action on v1.0.1
         id: smoke
         uses: ./
         with:
-          version: v1.0.0
+          version: v1.0.1
 
-      - name: Verify smoke-test output
+      - name: Smoke-test repeat invocation without summary
+        id: smoke_repeat
+        uses: ./
+        with:
+          version: 1.0.0
+          write-summary: "false"
+
+      - name: Verify smoke-test outputs
         env:
-          BODY: ${{ steps.smoke.outputs.body }}
+          BODY_101: ${{ steps.smoke.outputs.body }}
+          BODY_100: ${{ steps.smoke_repeat.outputs.body }}
         run: |
           set -euo pipefail
-          if [ -z "${BODY}" ]; then
-            echo "::error::Expected non-empty body output"
-            exit 1
-          fi
-          grep -Fq "Initial release of the composite GitHub Action" <<< "${BODY}"
+          grep -Fq "Hardened composite action input validation" <<< "${BODY_101}"
+          grep -Fq "Initial release of the composite GitHub Action" <<< "${BODY_100}"
 
       - name: Run Lua filter test suite
         run: node --test test/extract-release-notes.test.mjs
@@ -49,9 +57,12 @@ jobs:
   actionlint:
     name: Run actionlint
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Run actionlint
         uses: docker://rhysd/actionlint:1.7.12

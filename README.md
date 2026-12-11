@@ -6,25 +6,57 @@ Keep manual line wrapping in `CHANGELOG.md` for clean terminal diffs, while publ
 
 ## Usage
 
-### Tag release workflow
+### Tag release workflow (cross-job output)
+
+`steps.<id>.outputs` is scoped to a single job. Expose `body` through the extracting job's `outputs` and consume it in downstream release jobs via `needs.<job>.outputs.body`:
 
 ```yaml
-- name: Extract release notes
-  id: changelog
-  uses: felixtensor/extract-release-notes@v1
-  with:
-    version: ${{ github.ref_name }}
-```
+jobs:
+  notes:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      body: ${{ steps.changelog.outputs.body }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-Consume `${{ steps.changelog.outputs.body }}` in downstream release jobs.
+      - name: Extract release notes
+        id: changelog
+        uses: felixtensor/extract-release-notes@v1
+        with:
+          version: ${{ github.ref_name }}
+
+  release:
+    needs: notes
+    uses: tree-sitter/workflows/.github/workflows/release.yml@<sha>
+    with:
+      release-body: ${{ needs.notes.outputs.body }}
+```
 
 ### Pull request preview
 
 ```yaml
-- name: Preview release notes
-  uses: felixtensor/extract-release-notes@v1
-  with:
-    version: ${{ steps.pkg.outputs.version }}
+jobs:
+  release-notes:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read package version
+        id: pkg
+        run: echo "version=$(node -p 'JSON.parse(require("fs").readFileSync("package.json", "utf8")).version')" >> "${GITHUB_OUTPUT}"
+
+      - name: Preview release notes
+        uses: felixtensor/extract-release-notes@v1
+        with:
+          version: ${{ steps.pkg.outputs.version }}
 ```
 
 By default, a rendered preview is appended to `GITHUB_STEP_SUMMARY`.
@@ -35,8 +67,8 @@ By default, a rendered preview is appended to `GITHUB_STEP_SUMMARY`.
 | --- | --- | --- | --- |
 | `version` | yes | — | Release version to extract (leading `v` is optional). |
 | `changelog` | no | `CHANGELOG.md` | Path to the changelog file in the caller repository. |
-| `pandoc-version` | no | `3.14` | Official Pandoc release version installed via `pandoc/actions/setup@v1`. |
-| `write-summary` | no | `true` | Set to `false` to skip writing to `GITHUB_STEP_SUMMARY`. |
+| `pandoc-version` | no | `3.14` | Official Pandoc release version (dotted digits) installed via `pandoc/actions/setup`. |
+| `write-summary` | no | `true` | `true` or `false`; controls whether a preview is appended to `GITHUB_STEP_SUMMARY`. |
 
 ## Outputs
 

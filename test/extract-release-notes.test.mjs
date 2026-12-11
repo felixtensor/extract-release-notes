@@ -217,10 +217,46 @@ test("preserves compact GFM tables, GitHub alerts, and hard line breaks", () => 
   assert.ok(!actual.includes("First note of 0.9.0."));
 });
 
+test("fails loudly on duplicate target version headings while ignoring unrelated duplicates", () => {
+  const adjacentDup = [
+    "# Changelog",
+    "",
+    "## [1.2.3] - 2026-12-11",
+    "",
+    "First.",
+    "",
+    "## [1.2.3] - 2026-12-11",
+    "",
+    "Second.",
+  ].join("\n");
+  assert.throws(() => extractReleaseNotes(adjacentDup, "1.2.3"), /Duplicate/);
+
+  const separatedDup = [
+    "# Changelog",
+    "",
+    "## [1.2.3] - 2026-12-11",
+    "",
+    "First.",
+    "",
+    "## [1.2.2] - 2026-12-01",
+    "",
+    "Middle.",
+    "",
+    "## [1.2.3] - 2026-11-01",
+    "",
+    "Second.",
+  ].join("\n");
+  assert.throws(() => extractReleaseNotes(separatedDup, "1.2.3"), /Duplicate/);
+  assert.equal(extractReleaseNotes(separatedDup, "1.2.2"), "Middle.");
+});
+
 test("extracts repository CHANGELOG.md and fails loudly on missing or empty sections", () => {
   const changelog = readFileSync(join(REPO_ROOT, "CHANGELOG.md"), "utf8");
-  const notes = extractReleaseNotes(changelog, "v1.0.0");
-  assert.ok(notes.includes("Initial release of the composite GitHub Action"));
+  const notes = extractReleaseNotes(changelog, "v1.0.1");
+  assert.ok(notes.includes("Hardened composite action input validation"));
+  assert.ok(!notes.includes("Initial release of the composite GitHub Action"));
+  const notes100 = extractReleaseNotes(changelog, "1.0.0");
+  assert.ok(notes100.includes("Initial release of the composite GitHub Action"));
   assert.ok(!notes.includes("[Unreleased]:"));
 
   assert.throws(() => extractReleaseNotes(changelog, "9.9.9"), /Missing/);
