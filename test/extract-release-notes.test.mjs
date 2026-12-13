@@ -217,6 +217,32 @@ test("preserves compact GFM tables, GitHub alerts, and hard line breaks", () => 
   assert.ok(!actual.includes("First note of 0.9.0."));
 });
 
+test("matches v-prefixed headings and stops at either version spelling", () => {
+  const changelog = `## [1.1.0]
+Newer
+
+## [v1.0.2] - 2026-12-13
+Current
+
+## v1.0.2-rc.1+build.5
+Candidate
+
+## [1.0.1]
+Older
+
+[v1.0.2]: https://example.org/releases/v1.0.2`;
+
+  assert.equal(extractReleaseNotes(changelog, "1.1.0"), "Newer");
+  assert.equal(extractReleaseNotes(changelog, "1.0.2"), "Current");
+  assert.equal(extractReleaseNotes(changelog, "v1.0.2"), "Current");
+  assert.equal(extractReleaseNotes(changelog, "1.0.2-rc.1+build.5"), "Candidate");
+});
+
+test("rejects mixed duplicate headings for the same version", () => {
+  const changelog = "## [v1.0.2]\nFirst\n\n## [1.0.2]\nSecond";
+  assert.throws(() => extractReleaseNotes(changelog, "v1.0.2"), /Duplicate CHANGELOG/);
+});
+
 test("fails loudly on duplicate target version headings while ignoring unrelated duplicates", () => {
   const adjacentDup = [
     "# Changelog",

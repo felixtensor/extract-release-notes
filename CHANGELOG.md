@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-13
+
+### Fixed
+- Recognize version headings with a leading `v`, including linked headings
+  such as `## [v1.2.3]`. These headings also end the preceding release section.
+- Treat `[v1.2.3]` and `[1.2.3]` as duplicate sections when extracting that version.
+
 ## [1.0.1] - 2026-12-11
 
 Hardened composite action input validation, pinned the upstream Pandoc setup
@@ -46,6 +53,7 @@ for GitHub Releases via Pandoc.
   reference links, footnotes, level-2 link headings, compact GFM tables,
   GitHub alerts, and hard line breaks.
 
-[Unreleased]: https://github.com/felixtensor/extract-release-notes/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/felixtensor/extract-release-notes/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/felixtensor/extract-release-notes/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/felixtensor/extract-release-notes/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/felixtensor/extract-release-notes/releases/tag/v1.0.0

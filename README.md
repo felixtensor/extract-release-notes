@@ -70,6 +70,11 @@ By default, a rendered preview is appended to `GITHUB_STEP_SUMMARY`.
 | `pandoc-version` | no | `3.14` | Official Pandoc release version (dotted digits) installed via `pandoc/actions/setup`. |
 | `write-summary` | no | `true` | `true` or `false`; controls whether a preview is appended to `GITHUB_STEP_SUMMARY`. |
 
+Version headings may also include a leading `v`. For example, both
+`## [v1.0.2] - 2026-12-13` and `## [1.0.2] - 2026-12-13` match the input
+`1.0.2` or `v1.0.2`. If both headings occur in the same changelog, extraction
+of that version fails with a duplicate section error.
+
 ## Outputs
 
 | Output | Description |

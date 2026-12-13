@@ -14,6 +14,7 @@ local function parse_version_label(text)
   if inner == "Unreleased" then
     return inner
   end
+  inner = inner:gsub("^v", "")
   if
     inner:match("^%d+%.%d+%.%d+$")
     or inner:match("^%d+%.%d+%.%d+%-" .. IDENT_PART .. "$")
